@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LeetoGit - GitHub Authentication</title>
+  </head>
+  <body>
+    <h1>LeetoGit</h1>
+    <h2>Connect your GitHub account</h2>
+
+    <p>Securely connect GitHub to synchronize your LeetCode solutions.</p>
+
+    <button id="start-auth">Connect GitHub</button>
+
+    <div id="device-info" hidden>
+      <p>Enter this code on GitHub:</p>
+
+      <h2 id="user-code"></h2>
+
+      <a id="verification-link" target="_blank" rel="noopener noreferrer"> Open GitHub </a>
+    </div>
+
+    <p id="status" role="status"></p>
+
+    <script src="../js/device-auth.js"></script>
+  </body>
+</html>
