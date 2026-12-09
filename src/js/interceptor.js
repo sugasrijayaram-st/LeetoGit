@@ -4,6 +4,22 @@ window.leetHubSolutionPosts = [];
 // 1. Intercept fetch requests
 const originalFetch = window.fetch;
 
+function isSubmissionRequest(url, method) {
+  try {
+    const parsedURL = new URL(url, window.location.href);
+
+    const allowedDomains = ['https://leetcode.com', 'https://leetcode.cn'];
+
+    return (
+      allowedDomains.includes(parsedURL.origin) &&
+      String(method).toUpperCase() === 'POST' &&
+      /^\/problems\/[^/]+\/submit\/?$/.test(parsedURL.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 window.fetch = async function (...args) {
   const [resource, options] = args;
   const url = typeof resource === 'string' ? resource : resource?.url;
@@ -12,7 +28,7 @@ window.fetch = async function (...args) {
   console.log('[LeetHub Fetch Intercept]', url, method);
 
   const response = await originalFetch.apply(this, args);
-  if (url?.includes('/problems/') && url?.includes('/submit/')) {
+  if (isSubmissionRequest(url, method) && response.ok) {
     try {
       const clonedResponse = response.clone();
       const data = await clonedResponse.json();
@@ -21,8 +37,8 @@ window.fetch = async function (...args) {
         console.log('LeetHub: Submission ID detected', data.submission_id);
         window.dispatchEvent(
           new CustomEvent('leetHubSubmissionId', {
-            detail: { submissionId: data.submission_id }
-          })
+            detail: { submissionId: data.submission_id },
+          }),
         );
       }
     } catch (e) {
@@ -82,10 +98,35 @@ XMLHttpRequest.prototype.open = function (method, url, ...args) {
 };
 
 XMLHttpRequest.prototype.send = function (data) {
-  if (
-    this._leethub_url?.includes('/graphql/') &&
-    this._leethub_method === 'POST'
-  ) {
+  if (isSubmissionRequest(this._leethub_url, this._leethub_method)) {
+    this.addEventListener(
+      'loadend',
+      () => {
+        try {
+          if (this.status < 200 || this.status >= 300) {
+            return;
+          }
+
+          const result =
+            this.responseType === 'json' ? this.response : JSON.parse(this.responseText);
+
+          if (result?.submission_id) {
+            window.dispatchEvent(
+              new CustomEvent('leetHubSubmissionId', {
+                detail: {
+                  submissionId: result.submission_id,
+                },
+              }),
+            );
+          }
+        } catch (error) {
+          console.log('Submission detection failed', error);
+        }
+      },
+      { once: true },
+    );
+  }
+  if (this._leethub_url?.includes('/graphql/') && this._leethub_method === 'POST') {
     console.log('LeetHub: GraphQL POST detected via XHR');
 
     try {
