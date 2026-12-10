@@ -1459,12 +1459,56 @@ chrome.storage.local.get('isSync', data => {
   }
 });
 
+/* LeetoGit: stale extension context recovery */
+function hasLeetoGitContext() {
+  try { return typeof chrome.runtime.id === 'string' && chrome.runtime.id.length > 0; }
+  catch { return false; }
+}
+
+function isLeetoGitContextError(error) {
+  return /extension context invalidated/i.test(String(error?.message ?? error ?? ''));
+}
+
+function showLeetoGitContextWarning() {
+  try {
+    if (document.getElementById('leetogit-context-warning')) return;
+    const notice = document.createElement('div');
+    notice.id = 'leetogit-context-warning';
+    notice.setAttribute('role', 'alert');
+    Object.assign(notice.style, {
+      position: 'fixed', bottom: '20px', right: '20px', zIndex: '2147483647',
+      width: '350px', maxWidth: 'calc(100vw - 40px)', boxSizing: 'border-box',
+      background: '#111B29', color: '#F7F8FA', border: '1px solid #35445B',
+      borderLeft: '3px solid #F5C363', borderRadius: '12px', padding: '16px',
+      boxShadow: '0 8px 28px #0005', font: '14px/1.5 system-ui, sans-serif'
+    });
+    const title = document.createElement('strong');
+    title.textContent = 'LeetoGit — refresh required';
+    title.style.color = '#F5C363';
+    const message = document.createElement('p');
+    message.textContent = 'The extension connection was lost. Save your code, refresh this tab, and check GitHub before retrying. An earlier upload may be incomplete.';
+    message.style.margin = '8px 0 12px';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Dismiss';
+    Object.assign(close.style, {background:'#172130', color:'#F7F8FA', border:'1px solid #35445B', borderRadius:'7px', padding:'6px 12px', cursor:'pointer'});
+    close.addEventListener('click', () => notice.remove());
+    notice.append(title, message, close);
+    (document.body || document.documentElement).append(notice);
+  } catch { console.warn('[LeetoGit] Extension connection lost. Refresh this tab after saving your code.'); }
+}
+
 const loader = (leetCode, suffix) => {
+  if (!hasLeetoGitContext()) {
+    showLeetoGitContextWarning();
+    return;
+  }
   let iterations = 0;
   // start upload indicator here
   leetCode.startSpinner();
   const intervalId = setInterval(async () => {
     try {
+      if (!hasLeetoGitContext()) throw new Error('Extension context invalidated.');
       const isSuccessfulSubmission = leetCode.getSuccessStateAndUpdate();
       if (!isSuccessfulSubmission) {
         iterations++;
@@ -1573,8 +1617,11 @@ const loader = (leetCode, suffix) => {
       }
     } catch (err) {
       uploadState.uploading = false;
-      leetCode.markUploadFailed();
       clearInterval(intervalId);
+      if (isLeetoGitContextError(err) || !hasLeetoGitContext()) {
+        showLeetoGitContextWarning();
+      }
+      leetCode.markUploadFailed();
       console.log(err);
     }
   }, 1000);
