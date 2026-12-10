@@ -1061,11 +1061,36 @@ function LeetCodeV2() {
   this.addManualSubmitButton();
   this.injectAndListen();
 }
-LeetCodeV2.prototype.init = async function () {
-    const submissionId = window.leethubLastSubmissionId;
+// Verify server-provided acceptance before any repository write.
+function classifyLeetoGitResult(data, isCN) {
+  if (!data || typeof data !== 'object') return 'unknown';
+  if (isCN) {
+    if (data.isMine !== true) return 'unknown';
+    if (['Accepted', '通过'].includes(data.statusDisplay)) return 'accepted';
+    if (['Wrong Answer','Runtime Error','Time Limit Exceeded','Memory Limit Exceeded','Compile Error','Compilation Error','解答错误','执行出错','超出时间限制','编译错误'].includes(data.statusDisplay)) return 'rejected';
+    return 'unknown';
+  }
+  if (data.statusCode === 10 || data.statusCode === '10') return 'accepted';
+  if ([11,12,13,14,15,20].some(code => data.statusCode === code || data.statusCode === String(code))) return 'rejected';
+  return 'unknown';
+}
+
+async function verifyLeetoGitResult(read, isCN, pause = ms => new Promise(resolve => setTimeout(resolve, ms))) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const data = await read();
+    const status = classifyLeetoGitResult(data, isCN);
+    if (status === 'accepted') return data;
+    if (status === 'rejected') throw Error('Submission not accepted; GitHub upload skipped.');
+    if (attempt < 9) await pause(1000);
+  }
+  throw Error('Submission acceptance not verified; GitHub upload skipped.');
+}
+
+LeetCodeV2.prototype.init = async function (submissionId = window.leethubLastSubmissionId) {
+    this.submissionData = undefined;
+    this.questionDetails = undefined;
     if (!submissionId) {
-      alert('Could not find a recent submission ID. Please try submitting again.');
-      return;
+      throw Error('Could not find a recent submission ID. Please submit again.');
     }
   // Query for getting the solution runtime and memory stats, the code, the coding language, the question id, question title and question difficulty
   const isCN = getLeetCodeBaseUrl() === 'https://leetcode.cn';
@@ -1127,14 +1152,15 @@ query submissionDetails($submissionId: ID!) {
     },
     body: JSON.stringify(submissionDetailsQuery),
   };
-  const submissionDetailsData = await fetch(
-    `${getLeetCodeBaseUrl()}/graphql/`,
-    submissionDetailsOptions,
-  )
-    .then(res => res.json())
-    .then(res => (isCN ? res.data.submissionDetail : res.data.submissionDetails));
-  console.info('LeetHub:', { submissionDetailsData });
-  this.submissionData = submissionDetailsData;
+  this.submissionData = await verifyLeetoGitResult(async () => {
+    if (!hasLeetoGitContext()) throw Error('Extension context invalidated.');
+    const res = await fetch(`${getLeetCodeBaseUrl()}/graphql/`, submissionDetailsOptions);
+    if (!res.ok) throw Error('LeetCode HTTP ' + res.status);
+    const body = await res.json();
+    if (body.errors?.length) throw Error('Unable to verify submission result');
+    return isCN ? body.data?.submissionDetail : body.data?.submissionDetails;
+  }, isCN);
+  console.info('[LeetoGit] Acceptance verified', String(submissionId));
 
   const questionDetailsQuery = {
     query:
@@ -1503,6 +1529,12 @@ const loader = (leetCode, suffix) => {
     showLeetoGitContextWarning();
     return;
   }
+  if (leetCode.leetoGitBusy) {
+    console.warn('[LeetoGit] Previous submission still processing; retry after it finishes.');
+    return;
+  }
+  leetCode.leetoGitBusy = true;
+  const submissionId = typeof window !== 'undefined' ? window.leethubLastSubmissionId : undefined;
   let iterations = 0;
   // start upload indicator here
   leetCode.startSpinner();
@@ -1514,6 +1546,7 @@ const loader = (leetCode, suffix) => {
         iterations++;
         if (iterations > 9) {
           clearInterval(intervalId); // poll for max 10 attempts (10 seconds)
+          leetCode.leetoGitBusy = false;
           leetCode.markUploadFailed();
         }
         return;
@@ -1523,7 +1556,7 @@ const loader = (leetCode, suffix) => {
       clearInterval(intervalId);
 
       // For v2, query LeetCode API for submission results
-      await leetCode.init();
+      await leetCode.init(submissionId);
 
       const probStats = leetCode.parseStats();
       if (!probStats) {
@@ -1613,7 +1646,9 @@ const loader = (leetCode, suffix) => {
       if (!alreadyCompleted) {
         await incrementStats();
       }
+      leetCode.leetoGitBusy = false;
     } catch (err) {
+      leetCode.leetoGitBusy = false;
       uploadState.uploading = false;
       clearInterval(intervalId);
       if (isLeetoGitContextError(err) || !hasLeetoGitContext()) {
