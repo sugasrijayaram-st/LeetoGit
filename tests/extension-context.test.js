@@ -9,7 +9,7 @@ assert.ok(start >= 0 && end > start);
 const program = source.slice(start,end);
 function fixture(valid = true) {
   const nodes = new Map();
-  function element() { return { style:{}, children:[], setAttribute(){}, addEventListener(k,v){this[k]=v;}, append(...children){this.children.push(...children);}, remove(){nodes.delete(this.id);} }; }
+  function element() { return { style:{}, children:[], setAttribute(k,v){this[k]=v;}, addEventListener(k,v){this[k]=v;}, append(...children){this.children.push(...children);}, remove(){nodes.delete(this.id);} }; }
   const body = {append(node){nodes.set(node.id,node);}};
   const chrome = {runtime:{id:valid?'test-id':undefined}};
   let callback, cleared = 0, spinner = 0, failed = 0, checks = 0;
@@ -22,5 +22,5 @@ test('valid context keeps normal submission scheduling',()=>{const f=fixture();f
 test('stale context stops before spinner or polling',()=>{const f=fixture(false);f.api.loader(f.leetCode);assert.equal(f.counts().spinner,0);assert.equal(f.callback,undefined);assert.equal(f.nodes.size,1);});
 test('context lost during polling stops before checking submission',async()=>{const f=fixture();f.api.loader(f.leetCode);f.chrome.runtime.id=undefined;await f.callback();assert.equal(f.counts().checks,0);assert.equal(f.counts().cleared,1);assert.equal(f.counts().failed,1);assert.equal(f.nodes.size,1);});
 test('context exception during submission processing shows warning',async()=>{const f=fixture();f.api.loader(f.leetCode);await f.callback();assert.equal(f.counts().checks,1);assert.equal(f.counts().failed,1);assert.equal(f.nodes.size,1);});
-test('warning is deduplicated and dismissible',()=>{const f=fixture(false);f.api.showLeetoGitContextWarning();f.api.showLeetoGitContextWarning();assert.equal(f.nodes.size,1);const n=f.nodes.get('leetogit-context-warning');assert.match(n.children[1].textContent,/refresh this tab/);n.children[2].click();assert.equal(f.nodes.size,0);});
+test('warning is deduplicated and dismissible',()=>{const f=fixture(false);f.api.showLeetoGitContextWarning();f.api.showLeetoGitContextWarning();assert.equal(f.nodes.size,1);const n=f.nodes.get('leetogit-context-warning');assert.match(n.children[1].textContent,/refresh this tab/);assert.equal(n.style.top,'20px');assert.equal(n.style.bottom,undefined);assert.equal(n.children[2].textContent,'×');assert.equal(n.children[2]['aria-label'],'Dismiss LeetoGit notification');assert.equal(n.children[2].style.position,'absolute');n.children[2].click();assert.equal(f.nodes.size,0);});
 test('ordinary upload errors are not classified as context errors',()=>{const f=fixture();assert.equal(f.api.isLeetoGitContextError(new Error('409')),false);assert.equal(f.api.isLeetoGitContextError(new Error('Extension context invalidated.')),true);});

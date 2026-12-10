@@ -1502,7 +1502,7 @@ function showLeetoGitContextWarning() {
     notice.id = 'leetogit-context-warning';
     notice.setAttribute('role', 'alert');
     Object.assign(notice.style, {
-      position: 'fixed', bottom: '20px', right: '20px', zIndex: '2147483647',
+      position: 'fixed', top: '20px', right: '20px', zIndex: '2147483647',
       width: '350px', maxWidth: 'calc(100vw - 40px)', boxSizing: 'border-box',
       background: '#111B29', color: '#F7F8FA', border: '1px solid #35445B',
       borderLeft: '3px solid #F5C363', borderRadius: '12px', padding: '16px',
@@ -1510,14 +1510,15 @@ function showLeetoGitContextWarning() {
     });
     const title = document.createElement('strong');
     title.textContent = 'LeetoGit — refresh required';
-    title.style.color = '#F5C363';
+    Object.assign(title.style, {color:'#F5C363',display:'block',paddingRight:'32px'});
     const message = document.createElement('p');
     message.textContent = 'The extension connection was lost. Save your code, refresh this tab, and check GitHub before retrying. An earlier upload may be incomplete.';
-    message.style.margin = '8px 0 12px';
+    message.style.margin = '8px 0 0';
     const close = document.createElement('button');
     close.type = 'button';
-    close.textContent = 'Dismiss';
-    Object.assign(close.style, {background:'#172130', color:'#F7F8FA', border:'1px solid #35445B', borderRadius:'7px', padding:'6px 12px', cursor:'pointer'});
+    close.textContent = '×';
+    close.setAttribute('aria-label', 'Dismiss LeetoGit notification');
+    Object.assign(close.style, {position:'absolute',top:'8px',right:'8px',width:'32px',height:'32px',display:'grid',placeItems:'center',background:'transparent',color:'#F7F8FA',border:'1px solid transparent',borderRadius:'7px',padding:'0',font:'24px/1 system-ui,sans-serif',cursor:'pointer'});
     close.addEventListener('click', () => notice.remove());
     notice.append(title, message, close);
     (document.body || document.documentElement).append(notice);
@@ -1525,12 +1526,40 @@ function showLeetoGitContextWarning() {
 }
 
 const loader = (leetCode, suffix) => {
+  // LeetoGit submission feedback (presentation only).
+  function notifySubmission(kind) {
+    const messages = {
+      success: ['Solution synchronized', 'Your solution upload completed.', '#36C99B'],
+      rejected: ['Submission not accepted', 'No GitHub upload was attempted for this submission.', '#F87171'],
+      unverified: ['Submission not verified', 'Processing stopped before upload. Check the result before retrying.', '#F5C363'],
+      failure: ['Synchronization incomplete', 'Check GitHub before retrying. Some files may already be uploaded.', '#F5C363'],
+      busy: ['Submission not processed', 'A previous submission is still processing. Retry when it finishes.', '#F5C363']
+    };
+    try {
+      const [heading, message, color] = messages[kind];
+      document.getElementById('leetogit-submission-notice')?.remove();
+      const notice = document.createElement('div');
+      notice.id = 'leetogit-submission-notice';
+      notice.setAttribute('role', kind === 'success' ? 'status' : 'alert');
+      Object.assign(notice.style, {position:'fixed',top:'20px',right:'20px',zIndex:'2147483646',width:'350px',maxWidth:'calc(100vw - 40px)',boxSizing:'border-box',background:'#111B29',color:'#F7F8FA',border:'1px solid #35445B',borderLeft:'3px solid '+color,borderRadius:'12px',padding:'16px',boxShadow:'0 8px 28px #0005',font:'14px/1.5 system-ui,sans-serif'});
+      const title = document.createElement('strong'); title.textContent = 'LeetoGit — '+heading; Object.assign(title.style,{color,display:'block',paddingRight:'32px'});
+      const detail = document.createElement('p'); detail.textContent=message; detail.style.margin='8px 0 0';
+      const close = document.createElement('button'); close.type='button'; close.textContent='×';
+      close.setAttribute('aria-label', 'Dismiss LeetoGit notification');
+      Object.assign(close.style,{position:'absolute',top:'8px',right:'8px',width:'32px',height:'32px',display:'grid',placeItems:'center',background:'transparent',color:'#F7F8FA',border:'1px solid transparent',borderRadius:'7px',padding:'0',font:'24px/1 system-ui,sans-serif',cursor:'pointer'});
+      close.addEventListener('click',()=>notice.remove());
+      notice.append(title,detail,close); (document.body||document.documentElement).append(notice);
+      if(kind==='success') setTimeout(()=>notice.remove(),6000);
+    } catch { /* Feedback must never interrupt submission processing. */ }
+  }
+  let uploadStarted = false;
   if (!hasLeetoGitContext()) {
     showLeetoGitContextWarning();
     return;
   }
   if (leetCode.leetoGitBusy) {
     console.warn('[LeetoGit] Previous submission still processing; retry after it finishes.');
+    notifySubmission('busy');
     return;
   }
   leetCode.leetoGitBusy = true;
@@ -1547,6 +1576,7 @@ const loader = (leetCode, suffix) => {
         if (iterations > 9) {
           clearInterval(intervalId); // poll for max 10 attempts (10 seconds)
           leetCode.leetoGitBusy = false;
+          notifySubmission('unverified');
           leetCode.markUploadFailed();
         }
         return;
@@ -1576,6 +1606,7 @@ const loader = (leetCode, suffix) => {
       }
       last_language = leetCode.getLanguage();
       
+      uploadStarted = true;
       /* Upload README */
       await chrome.storage.local.get('stats').then(({ stats }) => {
         const shaExists = stats?.shas?.[problemName]?.['README.md'] !== undefined;
@@ -1647,12 +1678,15 @@ const loader = (leetCode, suffix) => {
         await incrementStats();
       }
       leetCode.leetoGitBusy = false;
+      notifySubmission('success');
     } catch (err) {
       leetCode.leetoGitBusy = false;
       uploadState.uploading = false;
       clearInterval(intervalId);
       if (isLeetoGitContextError(err) || !hasLeetoGitContext()) {
         showLeetoGitContextWarning();
+      } else {
+        notifySubmission(uploadStarted ? 'failure' : err?.message === 'Submission not accepted; GitHub upload skipped.' ? 'rejected' : 'unverified');
       }
       leetCode.markUploadFailed();
       console.log(err);
