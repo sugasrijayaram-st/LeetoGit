@@ -1544,7 +1544,7 @@ const loader = (leetCode, suffix) => {
       last_language = leetCode.getLanguage();
       
       /* Upload README */
-      const updateReadMe = await chrome.storage.local.get('stats').then(({ stats }) => {
+      await chrome.storage.local.get('stats').then(({ stats }) => {
         const shaExists = stats?.shas?.[problemName]?.['README.md'] !== undefined;
 
         if (!shaExists) {
@@ -1561,9 +1561,8 @@ const loader = (leetCode, suffix) => {
 
       /* Upload Notes if any*/
       let notes = leetCode.getNotesIfAny();
-      let updateNotes;
       if (notes != undefined && notes.length > 0) {
-        updateNotes = uploadGit(
+        await uploadGit(
           btoa(unescape(encodeURIComponent(notes))),
           problemName,
           'NOTES.md',
@@ -1599,21 +1598,20 @@ const loader = (leetCode, suffix) => {
       }
 
       /* Upload code to Git */
-      const updateCode = leetCode.findAndUploadCode(problemName, fileName, commitMsg, 'upload');
+      await leetCode.findAndUploadCode(problemName, fileName, commitMsg, 'upload');
 
       /* Group problem into its relevant topics */
-      const updateRepoReadMe = updateReadmeTopicTagsWithProblem(
+      await updateReadmeTopicTagsWithProblem(
         leetCode.questionDetails?.topicTags,
         problemName
       );
 
-      await Promise.all([updateReadMe, updateNotes, updateCode, updateRepoReadMe]);
 
       uploadState.uploading = false;
       leetCode.markUploaded();
 
       if (!alreadyCompleted) {
-        incrementStats();
+        await incrementStats();
       }
     } catch (err) {
       uploadState.uploading = false;
