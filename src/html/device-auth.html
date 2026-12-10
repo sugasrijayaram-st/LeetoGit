@@ -1,28 +1,39 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LeetoGit - GitHub Authentication</title>
-  </head>
-  <body>
-    <h1>LeetoGit</h1>
-    <h2>Connect your GitHub account</h2>
-
-    <p>Securely connect GitHub to synchronize your LeetCode solutions.</p>
-
-    <button id="start-auth">Connect GitHub</button>
-
-    <div id="device-info" hidden>
-      <p>Enter this code on GitHub:</p>
-
-      <h2 id="user-code"></h2>
-
-      <a id="verification-link" target="_blank" rel="noopener noreferrer"> Open GitHub </a>
-    </div>
-
-    <p id="status" role="status"></p>
-
-    <script src="../js/device-auth.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeetoGit — Connect GitHub</title>
+  <link rel="stylesheet" href="../css/design-system.css" />
+  <link rel="stylesheet" href="../css/auth.css" />
+</head>
+<body>
+  <div class="auth-shell">
+    <header class="auth-toolbar">
+      <div class="auth-brand"><img src="../../assets/brand/logo.svg" alt="" />LeetoGit</div>
+      <button type="button" class="lg-theme" data-theme-toggle aria-label="Switch appearance">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 1 0 20.5 15Z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+    </header>
+    <main class="auth-main">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <img class="auth-logo" src="../../assets/brand/logo.svg" alt="LeetoGit logo" />
+        <h1 id="auth-title">Connect your GitHub account</h1>
+        <p class="lg-muted">Sync accepted LeetCode solutions to your selected GitHub repository.</p>
+        <button id="start-auth" type="button" class="lg-primary">Connect GitHub</button>
+        <div id="device-info" class="auth-device" hidden>
+          <p>Enter this code on GitHub:</p>
+          <h2 id="user-code"></h2>
+          <a id="verification-link" target="_blank" rel="noopener noreferrer">Open GitHub ↗</a>
+          <p class="lg-muted">Keep this tab open while authorizing.</p>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <footer class="auth-foot">Solve. Sync. Grow.</footer>
+  </div>
+  <script src="../js/theme.js"></script>
+  <script src="../js/device-auth.js"></script>
+</body>
 </html>

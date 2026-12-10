@@ -1,34 +1,56 @@
 {
   "manifest_version": 3,
-  "name": "LeetHub-3.0",
-  "description": "Automatically integrate your Leetcode submissions to GitHub",
-  "homepage_url": "https://github.com/raphaelheinz/LeetHub-3.0",
+  "name": "LeetoGit",
+  "description": "Solve. Sync. Grow. Automatically synchronize your accepted LeetCode solutions to GitHub.",
+  "homepage_url": "https://github.com/sugasrijayaram-st/LeetoGit",
   "version": "0.0.16",
   "author": "Raphael Heinz",
   "action": {
-    "default_icon": "assets/thumbnail.png",
+    "default_icon": {
+      "16": "assets/brand/icon-16.png",
+      "32": "assets/brand/icon-32.png",
+      "48": "assets/brand/icon-48.png",
+      "128": "assets/brand/icon-128.png"
+    },
     "default_popup": "src/html/popup.html"
   },
   "icons": {
-    "16": "assets/thumbnail.png",
-    "48": "assets/thumbnail.png",
-    "128": "assets/thumbnail.png"
+    "16": "assets/brand/icon-16.png",
+    "32": "assets/brand/icon-32.png",
+    "48": "assets/brand/icon-48.png",
+    "128": "assets/brand/icon-128.png"
   },
   "background": {
     "service_worker": "src/js/background.js"
   },
-  "permissions": ["unlimitedStorage", "storage"],
-  "host_permissions": ["https://github.com/*", "https://api.github.com/*"],
+  "permissions": [
+    "unlimitedStorage",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://github.com/*",
+    "https://api.github.com/*"
+  ],
   "content_scripts": [
     {
-      "matches": ["https://leetcode.com/*", "https://leetcode.cn/*"],
-      "js": ["src/js/interceptor.js"],
+      "matches": [
+        "https://leetcode.com/*",
+        "https://leetcode.cn/*"
+      ],
+      "js": [
+        "src/js/interceptor.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["https://leetcode.com/*", "https://leetcode.cn/*"],
-      "js": ["src/js/leetcode.js"],
+      "matches": [
+        "https://leetcode.com/*",
+        "https://leetcode.cn/*"
+      ],
+      "js": [
+        "src/js/leetcode.js"
+      ],
       "run_at": "document_idle"
     }
   ],
@@ -37,8 +59,13 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["src/js/interceptor.js"],
-      "matches": ["https://leetcode.com/*", "https://leetcode.cn/*"]
+      "resources": [
+        "src/js/interceptor.js"
+      ],
+      "matches": [
+        "https://leetcode.com/*",
+        "https://leetcode.cn/*"
+      ]
     }
   ]
 }
