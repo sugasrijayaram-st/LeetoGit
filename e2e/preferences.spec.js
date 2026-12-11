@@ -1,4 +1,4 @@
-﻿import { test, expect } from './fixtures/connected.js';
+import { test, expect } from './fixtures/connected.js';
 
 const preferences = [
   {
@@ -43,6 +43,7 @@ for (const preference of preferences) {
 
     const checkbox = popup.locator(`#${preference.checkbox}`);
 
+    await popup.locator('#quick-preferences summary').click();
     await section.click();
 
     await expect(checkbox).not.toBeChecked();
@@ -60,6 +61,7 @@ for (const preference of preferences) {
 
     await expect(popup.locator('#commit_mode')).toBeVisible();
 
+    await popup.locator('#quick-preferences summary').click();
     await section.click();
 
     await expect(checkbox).toBeChecked();
@@ -72,6 +74,7 @@ test('custom commit message persists', async ({
   const { popup } = connectedPopup;
   const message = 'Solve {problemName} using {language}';
 
+  await popup.locator('#quick-preferences summary').click();
   await popup.locator('#collapsible-commit-message-icon').click();
 
   await popup.locator('#custom-commit-msg').fill(message);
@@ -94,6 +97,7 @@ test('custom commit message persists', async ({
 
   await expect(popup.locator('#commit_mode')).toBeVisible();
 
+  await popup.locator('#quick-preferences summary').click();
   await popup.locator('#collapsible-commit-message-icon').click();
 
   await expect(popup.locator('#custom-commit-msg'))

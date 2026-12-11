@@ -23,7 +23,19 @@
           <path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 1 0 20.5 15Z" />
         </svg>
       </button>
-    </header>
+    <a class="popup-settings-link"
+   href="dashboard.html#settings"
+   target="_blank"
+   rel="noopener noreferrer"
+   aria-label="Workspace settings"
+   title="Workspace settings">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="3"/>
+    <circle cx="12" cy="12" r="8"/>
+    <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>
+  </svg>
+</a>
+</header>
     <main>
       <section id="auth_mode" style="display: none" class="panel intro">
         <h2>Connect to GitHub</h2>
@@ -44,7 +56,13 @@
       <section id="commit_mode" style="display: none">
         <div class="panel repository">
           <div class="eyebrow"><span class="dot"></span> GitHub authenticated</div>
-          <p id="repo_url">Repository</p>
+          <div class="repository-destination">
+  <p id="repo_url">Repository</p>
+  <a class="manage-destination"
+     href="dashboard.html#repos"
+     target="_blank"
+     rel="noopener noreferrer">Change &rarr;</a>
+</div>
         </div>
         <div class="panel stats">
           <div class="stats-heading">
@@ -70,15 +88,27 @@
             </button>
           </div>
           <div id="refresh-status" role="status" aria-live="polite" hidden></div>
-          <div id="p_solved" class="total">0</div>
+          <div class="popup-summary">
+  <div id="p_solved" class="total">0</div>
+  <div class="popup-streak">
+    <strong id="popup-streak">--</strong>
+    <small>Tracked streak</small>
+  </div>
+</div>
           <div class="difficulty">
             <div><span class="easy">Easy</span><strong id="p_solved_easy">0</strong></div>
             <div><span class="medium">Medium</span><strong id="p_solved_medium">0</strong></div>
             <div><span class="hard">Hard</span><strong id="p_solved_hard">0</strong></div>
           </div>
         </div>
-        <a id="open-workspace" class="lg-primary wide link-button workspace-link" href="dashboard.html" target="_blank" rel="noopener noreferrer">Open workspace &rarr;</a><a class="manage-destination" href="dashboard.html#repos" target="_blank" rel="noopener noreferrer">Change repository</a>
-        <h2 class="section-title">Preferences</h2>
+        <div class="panel latest-sync">
+  <div class="eyebrow">Latest successful sync</div>
+  <strong id="popup-latest-problem">No recorded sync</strong>
+  <small id="popup-latest-detail">Activity will appear here.</small>
+</div>
+<a id="open-workspace" class="lg-primary wide link-button workspace-link" href="dashboard.html" target="_blank" rel="noopener noreferrer">Open workspace &rarr;</a>
+        <details id="quick-preferences">
+  <summary>Quick preferences</summary>
         <div class="panel settings">
           <div class="setting">
             <button
@@ -195,8 +225,9 @@
             </div>
           </div>
         </div>
-      </section>
-    </main>
+</details>
+</section>
+</main>
     <footer>
       <a id="welcome_URL" target="_blank" rel="noopener noreferrer">Repository settings ↗</a
       ><a
@@ -210,5 +241,6 @@
     <script src="../js/oauth2.js"></script>
     <script src="../js/registry-view.js"></script>
     <script src="../js/popup.js"></script>
+<script src="../js/popup-activity.js"></script>
   </body>
 </html>

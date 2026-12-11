@@ -305,3 +305,208 @@ body::-webkit-scrollbar {
 :root:not([data-theme='light']){--bg:#191c22;--panel:#1d2026;--raised:#272b33;--line:#ffffff20;--ink:#f4f4f5;--muted:#a5a9b4;--green:#56cc9c;--gold:#f5c363}
 :root[data-theme='light']{--bg:#f8f9fa;--panel:#fff;--raised:#f0f1f3;--line:#1b263325;--ink:#20242b;--muted:#626a76;--green:#14764e;--gold:#89601b}
 body{padding:14px;width:356px}.panel{margin-bottom:10px;padding:12px}.settings{padding:0}.toolbar{padding-bottom:12px}.workspace-link{margin:4px 0 12px;min-height:40px;display:grid;place-items:center}.repository a{color:var(--ink)!important;font-size:12px!important;overflow-wrap:anywhere}.total{font-size:32px}.difficulty>div{padding:9px 7px;background:var(--raised);border:0;border-radius:8px}.difficulty strong{font-size:21px}.stats-heading{gap:8px}.lg-primary:hover{background:#f9d18a;color:#272016;text-decoration:none}.manage-destination{display:block;text-align:center;font-size:12px;margin:0 0 12px}.section-title{margin-top:12px}footer{gap:6px}.setting-row{padding:10px 12px}
+
+
+/* V3 compact popup polish */
+:root {
+  --bg: #191c22;
+  --panel: #1d2026;
+  --raised: #272b33;
+  --line: #ffffff13;
+  --ink: #f4f4f5;
+  --muted: #a5a9b4;
+  --green: #56cc9c;
+  --gold: #f5c363;
+}
+
+:root[data-theme='light'] {
+  --bg: #f8f9fa;
+  --panel: #ffffff;
+  --raised: #eceef1;
+  --line: #1b26331a;
+  --ink: #20242b;
+  --muted: #626a76;
+  --green: #14764e;
+  --gold: #89601b;
+}
+
+body {
+  width: 356px;
+  padding: 18px;
+}
+
+.popup-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.popup-streak {
+  display: grid;
+  text-align: right;
+  gap: 2px;
+}
+
+.popup-streak strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+
+.popup-streak small,
+.latest-sync small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.difficulty > div {
+  border: 0;
+  border-radius: 8px;
+  background: var(--raised);
+  padding: 10px;
+}
+
+.latest-sync {
+  display: grid;
+  gap: 5px;
+}
+
+#popup-latest-problem {
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+
+.workspace-link {
+  padding: 12px;
+  font-weight: 650;
+}
+
+.manage-destination {
+  display: block;
+  text-align: center;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.repository a {
+  overflow-wrap: anywhere;
+}
+
+
+/* Final compact layout */
+
+body {
+  width: 356px;
+  padding: 14px;
+  font-size: 13px;
+}
+
+.toolbar {
+  padding-bottom: 11px;
+  gap: 9px;
+}
+
+main {
+  padding-top: 11px;
+}
+
+.panel {
+  padding: 11px;
+  margin-bottom: 9px;
+}
+
+.repository-destination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.repository-destination p {
+  min-width: 0;
+  margin: 0;
+}
+
+.repository #repo_url a {
+  color: var(--gold) !important;
+  font-size: 12px !important;
+}
+
+.repository-destination .manage-destination {
+  font-size: 11px !important;
+  padding: 5px 7px;
+  background: var(--raised);
+  border-radius: 6px;
+  white-space: nowrap;
+  color: var(--gold) !important;
+}
+
+.popup-settings-link {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--raised);
+}
+
+.popup-settings-link svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.popup-settings-link:hover {
+  color: var(--gold);
+}
+
+.total {
+  font-size: 32px;
+  margin: 3px 0 7px;
+}
+
+.difficulty > div {
+  padding: 8px;
+}
+
+.latest-sync {
+  gap: 3px;
+}
+
+.workspace-link {
+  padding: 10px;
+  margin-bottom: 9px;
+}
+
+#quick-preferences {
+  margin-bottom: 10px;
+}
+
+#quick-preferences summary {
+  cursor: pointer;
+  padding: 9px 11px;
+  color: var(--muted);
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+#quick-preferences[open] summary {
+  margin-bottom: 7px;
+  color: var(--ink);
+}
+
+#quick-preferences .settings {
+  padding: 0;
+}
+
+footer {
+  padding-top: 9px;
+}
