@@ -73,3 +73,16 @@ chrome.runtime.onMessage.addListener((request,sender,sendResponse)=>{
   pending.then(sendResponse,error=>sendResponse({ok:false,error:error.message}));
   return true;
 });
+
+
+/* First-install onboarding */
+chrome.runtime.onInstalled.addListener(details => {
+  if (details.reason !== 'install') return;
+
+  chrome.tabs.create({
+    url: chrome.runtime.getURL('src/html/onboarding.html'),
+    active: true
+  }).catch(error => {
+    console.warn('[LeetoGit] Could not open onboarding:', error.message);
+  });
+});

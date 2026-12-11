@@ -123,6 +123,12 @@ test('successful device authorization connects repository', async ({
   await expect(page.locator('#start-auth'))
     .toHaveText('Connected');
 
+  await expect(page.locator('#continue-workspace'))
+    .toBeVisible();
+
+  await expect(page.locator('#continue-workspace'))
+    .toHaveAttribute('href', 'dashboard.html');
+
   await expect(page.locator('#device-info')).toBeHidden();
 
   const stored = await page.evaluate(async () =>

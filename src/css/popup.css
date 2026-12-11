@@ -510,3 +510,16 @@ main {
 footer {
   padding-top: 9px;
 }
+
+
+.setup-guide {
+  display: block;
+  text-align: center;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.setup-guide:hover {
+  color: var(--gold);
+}
