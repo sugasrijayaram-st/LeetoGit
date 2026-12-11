@@ -161,106 +161,31 @@ const getCustomCommitMessage = problemContext => {
  * @param {string} problemName - The name of the problem to be added.
  */
 async function updateReadmeTopicTagsWithProblem(topicTags, problemName) {
-  if (!topicTags) {
-    console.log('No topic tags provided');
-    return;
-  }
-
-  const { leethub_token, leethub_hook, stats } = await chrome.storage.local.get([
-    'leethub_token',
-    'leethub_hook',
-    'stats',
+  if (!topicTags?.length) return;
+  const { leethub_token, leethub_hook } = await chrome.storage.local.get([
+    'leethub_token', 'leethub_hook',
   ]);
-
-  let readme = '';
-  let newSha = '';
-
-  try {
-    const { content, sha } = await getUpdatedData(
-      leethub_token,
-      leethub_hook,
-      '',
-      readmeFilename,
-      false
-    );
-    newSha = sha;
-    readme = decodeURIComponent(escape(atob(content)));
-    stats.shas[readmeFilename] = { '': sha };
-    await chrome.storage.local.set({ stats });
-  } catch (err) {
-    if (err.message === '404') {
-      const initialContent = btoa(unescape(encodeURIComponent(defaultRepoReadme)));
-      const uploadResponse = await upload(
-        leethub_token,
-        leethub_hook,
-        initialContent,
-        '',
-        readmeFilename,
-        null,
-        'Initialize README.md',
-        undefined,
-        false
-      );
-      newSha = uploadResponse.content.sha;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let readme, sha;
+    try {
+      const remote = await getUpdatedData(leethub_token, leethub_hook, '', readmeFilename, false, false, true);
+      sha = remote.sha;
+      readme = decodeURIComponent(escape(atob(remote.content)));
+    } catch (error) {
+      if (error.message !== '404') throw error;
       readme = defaultRepoReadme;
-
-      stats.shas[readmeFilename] = { '': newSha };
-      await chrome.storage.local.set({ stats });
-    } else {
-      console.log(`Error fetching README: ${err.message}`);
-      return;
     }
-  }
-
-  const originalReadme = readme;
-  for (const topic of topicTags) {
-    readme = await appendProblemToReadme(topic.name, readme, leethub_hook, problemName);
-  }
-
-  readme = sortTopicsInReadme(readme);
-  if (readme === originalReadme) {
-    console.log('[LeetoGit] Unchanged repository README; commit skipped.');
-    return;
-  }
-
-  const encodedReadme = btoa(unescape(encodeURIComponent(readme)));
-  try {
-    return await upload(
-      leethub_token,
-      leethub_hook,
-      encodedReadme,
-      '',
-      readmeFilename,
-      newSha,
-      `Add ${problemName} to topics.`,
-      undefined,
-      false
-    );
-  } catch (err) {
-    if (err.message === '409') {
-      // Handle 409 Conflict by fetching the latest SHA and retrying
-      console.log(`Conflict detected for ${readmeFilename}. Fetching latest SHA...`);
-      const { sha: latestSha } = await getUpdatedData(
-        leethub_token,
-        leethub_hook,
-        '',
-        readmeFilename,
-        false
-      );
-      return upload(
-        leethub_token,
-        leethub_hook,
-        encodedReadme,
-        '',
-        readmeFilename,
-        latestSha,
-        `Add ${problemName} to topics.`,
-        undefined,
-        false
-      );
-    } else {
-        console.log(`Error updating README: ${err.message}`);
-        return;
+    const originalReadme = readme;
+    for (const topic of topicTags) {
+      readme = await appendProblemToReadme(topic.name, readme, leethub_hook, problemName);
+    }
+    readme = sortTopicsInReadme(readme);
+    if (sha && readme === originalReadme) return;
+    try {
+      await upload(leethub_token, leethub_hook, btoa(unescape(encodeURIComponent(readme))), '', readmeFilename, sha, 'Add ' + problemName + ' to topics.', undefined, false, false);
+      return;
+    } catch (error) {
+      if (attempt !== 0 || error.message !== '409') throw error;
     }
   }
 }
@@ -426,7 +351,7 @@ async function uploadLeetoGitChangedFile(token, hook, code, problem, filename, c
         throw Error('GitHub file content could not be verified');
       }
       sha = remote.sha;
-      if (atob(remote.content) === atob(code)) {
+      if ((filename === 'README.md' && problem) || atob(remote.content) === atob(code)) {
         const stats = await getAndInitializeStats(problem);
         stats.shas[problem][filename] = sha;
         await chrome.storage.local.set({ stats });
@@ -555,6 +480,7 @@ async function getUpdatedData(
   filename,
   useDifficultyFolder,
   useLanguageFolder,
+  strict = false,
 ) {
   const URL = constructGitHubPath(
     hook,
@@ -574,6 +500,15 @@ async function getUpdatedData(
     },
   };
 
+if (strict) {
+  const response = await fetch(URL, { ...options, cache: 'no-store' });
+  if (!response.ok) throw Error(String(response.status));
+  const remote = await response.json();
+  if (remote.type !== 'file' || !remote.sha || remote.encoding !== 'base64' || typeof remote.content !== 'string') {
+    throw Error('GitHub file content could not be verified');
+  }
+  return remote;
+}
 return fetch(URL, options)
   .then(res => {
     if (res.status === 200 || res.status === 201) {
@@ -1636,20 +1571,14 @@ const loader = (leetCode, suffix) => {
       
       uploadStarted = true;
       /* Upload README */
-      await chrome.storage.local.get('stats').then(({ stats }) => {
-        const shaExists = stats?.shas?.[problemName]?.['README.md'] !== undefined;
-
-        if (!shaExists) {
-          return uploadGit(
-            btoa(unescape(encodeURIComponent(probStatement))),
-            problemName,
-            'README.md',
-            `Create readme : ${problemName}`,
-            'upload',
-            false,
-          );
-        }
-      });
+      await uploadGit(
+        btoa(unescape(encodeURIComponent(probStatement))),
+        problemName,
+        'README.md',
+        `Create readme : ${problemName}`,
+        'upload',
+        false,
+      );
 
       /* Upload Notes if any*/
       let notes = leetCode.getNotesIfAny();
