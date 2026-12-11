@@ -212,11 +212,16 @@ async function updateReadmeTopicTagsWithProblem(topicTags, problemName) {
     }
   }
 
+  const originalReadme = readme;
   for (const topic of topicTags) {
     readme = await appendProblemToReadme(topic.name, readme, leethub_hook, problemName);
   }
 
   readme = sortTopicsInReadme(readme);
+  if (readme === originalReadme) {
+    console.log('[LeetoGit] Unchanged repository README; commit skipped.');
+    return;
+  }
 
   const encodedReadme = btoa(unescape(encodeURIComponent(readme)));
   try {
@@ -408,6 +413,37 @@ const update = (
     );
 };
 
+// Compare remote bytes, not the local SHA cache, before a normal file upload.
+async function uploadLeetoGitChangedFile(token, hook, code, problem, filename, commitMsg, cb, useDifficultyFolder, useLanguageFolder) {
+  const url = constructGitHubPath(hook, basePath, difficulty, problem, filename, useDifficultyFolder, useLanguageFolder);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(url, { headers: { Authorization: 'token ' + token, Accept: 'application/vnd.github.v3+json' }, cache: 'no-store' });
+    let sha;
+    if (response.status !== 404) {
+      if (!response.ok) throw Error('GitHub file verification failed: ' + response.status);
+      const remote = await response.json();
+      if (remote.type !== 'file' || !remote.sha || remote.encoding !== 'base64' || typeof remote.content !== 'string') {
+        throw Error('GitHub file content could not be verified');
+      }
+      sha = remote.sha;
+      if (atob(remote.content) === atob(code)) {
+        const stats = await getAndInitializeStats(problem);
+        stats.shas[problem][filename] = sha;
+        await chrome.storage.local.set({ stats });
+        console.log('[LeetoGit] Unchanged file; commit skipped:', filename);
+        if (cb !== undefined) cb();
+        return;
+      }
+    }
+    try {
+      await upload(token, hook, code, problem, filename, sha, commitMsg, cb, useDifficultyFolder, useLanguageFolder);
+      return;
+    } catch (error) {
+      if (attempt !== 0 || error?.message !== '409') throw error;
+    }
+  }
+}
+
 function uploadGit(
   code,
   problemName,
@@ -460,20 +496,9 @@ function uploadGit(
     })
     .then(({ stats }) => {
       if (action === 'upload') {
-        /* Get SHA, if it exists */
-        const sha = stats?.shas?.[problemName]?.[fileName] ?? '';
-
-        return upload(
-          token,
-          hook,
-          code,
-          problemName,
-          fileName,
-          sha,
-          commitMsg,
-          cb,
-          useDifficultyFolder,
-          useLanguageFolder,
+        return uploadLeetoGitChangedFile(
+          token, hook, code, problemName, fileName, commitMsg, cb,
+          useDifficultyFolder, useLanguageFolder,
         );
       } else if (action === 'update') {
         return update(
@@ -491,7 +516,7 @@ function uploadGit(
       }
     })
     .catch(err => {
-      if (err.message === '409') {
+      if (action !== 'upload' && err.message === '409') {
         return getUpdatedData(
           token,
           hook,
