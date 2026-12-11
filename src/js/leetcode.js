@@ -1046,10 +1046,12 @@ LeetCodeV2.prototype.injectAndListen = function () {
  * The main function that handles the entire commit process based on the submissionId.
  */
 LeetCodeV2.prototype.processSubmission = async function (submissionId) {
-  // Set the submissionId as a global variable so the existing init function can use it.
+  // Deduplicate automatic events within this page; manual retry remains available.
+  const key = String(submissionId ?? '');
+  if (!/^\d+$/.test(key)) return;
+  if ((this.leetoGitBusy && this.leetoGitActiveSubmissionId === key) ||
+      this.leetoGitCompletedIds?.has(key)) return;
   window.leethubLastSubmissionId = submissionId;
-
-  // Directly call the loader from the existing code.
   loader(this);
 };
 
@@ -1564,6 +1566,7 @@ const loader = (leetCode, suffix) => {
   }
   leetCode.leetoGitBusy = true;
   const submissionId = typeof window !== 'undefined' ? window.leethubLastSubmissionId : undefined;
+  leetCode.leetoGitActiveSubmissionId = submissionId == null ? undefined : String(submissionId);
   let iterations = 0;
   // start upload indicator here
   leetCode.startSpinner();
@@ -1676,6 +1679,12 @@ const loader = (leetCode, suffix) => {
 
       if (!alreadyCompleted) {
         await incrementStats();
+      }
+      // Record only after the existing success path and statistics update finish.
+      if (typeof leetCode.processSubmission === 'function' && leetCode.leetoGitActiveSubmissionId !== undefined) {
+        const ids = leetCode.leetoGitCompletedIds ??= new Set();
+        ids.add(leetCode.leetoGitActiveSubmissionId);
+        if (ids.size > 128) ids.delete(ids.values().next().value);
       }
       leetCode.leetoGitBusy = false;
       notifySubmission('success');
