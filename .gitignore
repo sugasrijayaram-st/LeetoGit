@@ -9,3 +9,7 @@ release/*
 /playwright-report/
 /test-results/
 /playwright/.cache/
+
+# Code coverage artifacts
+/coverage-data/
+/coverage-reports/

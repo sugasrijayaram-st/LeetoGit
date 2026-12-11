@@ -1,4 +1,5 @@
-﻿import { test as base, chromium } from '@playwright/test';
+﻿import { enableBrowserCoverage } from './coverage.js';
+import { test as base, chromium } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,11 +18,19 @@ export const test = base.extend({
       ]
     });
 
+    const collectCoverage = process.env.LEETOGIT_COVERAGE === '1'
+      ? await enableBrowserCoverage(context)
+      : async () => {};
+
     try {
       await context.route(/^https?:\/\//, route => route.abort());
       await use(context);
     } finally {
-      await context.close();
+      try {
+        await collectCoverage();
+      } finally {
+        await context.close();
+      }
     }
   },
 
