@@ -49,9 +49,9 @@ test('registry keys isolate repositories and branches', () => {
   assert.notEqual(api.storageKey('owner/repo','main'),api.storageKey('owner/repo','dev'));
 });
 function fixture({fail=false,change=false}={}) {
-  let handler, requests=0, active=0, peak=0;
+  const handlers=[]; let requests=0, active=0, peak=0;
   const data={leethub_token:'test-token',leethub_hook:'owner/repo',stats:{solved:9,shas:{}}};
-  const c=vm.createContext({atob, AbortSignal, chrome:{runtime:{id:'test-id',onMessage:{addListener(fn){handler=fn;}}},storage:{local:{async get(keys){return Object.fromEntries(keys.map(k=>[k,data[k]]));},async set(values){Object.assign(data,values);}}}},fetch:async url=>{
+  const c=vm.createContext({atob, AbortSignal, chrome:{runtime:{id:'test-id',onInstalled:{addListener(){}},onMessage:{addListener(fn){handlers.push(fn);}}},storage:{local:{async get(keys){return Object.fromEntries(keys.map(k=>[k,data[k]]));},async set(values){Object.assign(data,values);}}}},fetch:async url=>{
     requests++; active++; peak=Math.max(peak,active);
     await new Promise(resolve=>setImmediate(resolve)); active--;
     if(fail) return {ok:false,status:403};
@@ -61,7 +61,7 @@ function fixture({fail=false,change=false}={}) {
   }});
   c.importScripts=()=>vm.runInContext(core,c);
   vm.runInContext(background,c);
-  return {data, get requests(){return requests;},get peak(){return peak;}, send:()=>new Promise(resolve=>{assert.equal(handler({action:'leetogitRefreshRegistry'},{id:'test-id'},resolve),true);})};
+  return {data, get requests(){return requests;},get peak(){return peak;}, send:()=>new Promise(resolve=>{const results=handlers.map(handler=>handler({action:'leetogitRefreshRegistry'},{id:'test-id'},resolve));assert.equal(results.filter(result=>result===true).length,1);})};
 }
 test('background refresh stores separate snapshot without changing legacy stats', async()=>{
   const f=fixture(); const r=await f.send(); assert.equal(r.ok,true); assert.equal(r.registry.counts.solved,1);
