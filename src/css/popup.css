@@ -298,3 +298,10 @@ html::-webkit-scrollbar,
 body::-webkit-scrollbar {
   display: none;
 }
+
+.workspace-link { margin-bottom: 12px; }
+
+/* V3 workspace appearance; retain all existing popup control IDs. */
+:root:not([data-theme='light']){--bg:#191c22;--panel:#1d2026;--raised:#272b33;--line:#ffffff20;--ink:#f4f4f5;--muted:#a5a9b4;--green:#56cc9c;--gold:#f5c363}
+:root[data-theme='light']{--bg:#f8f9fa;--panel:#fff;--raised:#f0f1f3;--line:#1b263325;--ink:#20242b;--muted:#626a76;--green:#14764e;--gold:#89601b}
+body{padding:14px;width:356px}.panel{margin-bottom:10px;padding:12px}.settings{padding:0}.toolbar{padding-bottom:12px}.workspace-link{margin:4px 0 12px;min-height:40px;display:grid;place-items:center}.repository a{color:var(--ink)!important;font-size:12px!important;overflow-wrap:anywhere}.total{font-size:32px}.difficulty>div{padding:9px 7px;background:var(--raised);border:0;border-radius:8px}.difficulty strong{font-size:21px}.stats-heading{gap:8px}.lg-primary:hover{background:#f9d18a;color:#272016;text-decoration:none}.manage-destination{display:block;text-align:center;font-size:12px;margin:0 0 12px}.section-title{margin-top:12px}footer{gap:6px}.setting-row{padding:10px 12px}

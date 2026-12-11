@@ -1488,8 +1488,14 @@ function showLeetoGitContextWarning() {
 }
 
 const loader = (leetCode, suffix) => {
+  // Record only observed outcomes for this submission attempt.
+  const workspaceActivity = globalThis.LeetoGitWorkspaceActivity;
+  const workspaceConnection = workspaceActivity?.connection().catch(() => null);
+  const workspaceDetails = { problem: '', language: '', runtime: '', submissionId: String(typeof window !== 'undefined' ? window.leethubLastSubmissionId ?? '' : '') };
+  try { workspaceDetails.problem = new URL(location.href).pathname.split('/')[2] || ''; } catch { /* Metadata is optional. */ }
   // Compact feedback based on verified file outcomes.
   function notifySubmission(kind) {
+    try { workspaceActivity?.record(workspaceConnection, kind, workspaceDetails).catch(() => {}); } catch { /* Activity must never interrupt uploads. */ }
     const messages = {
       success: ['Solution synchronized', 'A new solution file was saved to GitHub.', '#36C99B'],
       updated: ['Solution updated', 'Your modified solution was saved to GitHub.', '#36C99B'],
@@ -1576,6 +1582,9 @@ const loader = (leetCode, suffix) => {
         throw new Error('Could not find language');
       }
       last_language = leetCode.getLanguage();
+      workspaceDetails.problem = problemName;
+      workspaceDetails.language = String(last_language || language || '');
+      workspaceDetails.runtime = String(probStats.time || '');
       
       uploadStarted = true;
       /* Upload README */

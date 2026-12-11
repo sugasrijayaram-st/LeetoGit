@@ -29,7 +29,9 @@
   ],
   "host_permissions": [
     "https://github.com/*",
-    "https://api.github.com/*"
+    "https://api.github.com/*",
+    "https://leetcode.com/*",
+    "https://leetcode.cn/*"
   ],
   "content_scripts": [
     {
@@ -49,6 +51,7 @@
         "https://leetcode.cn/*"
       ],
       "js": [
+        "src/js/workspace-activity.js",
         "src/js/leetcode.js"
       ],
       "run_at": "document_idle"

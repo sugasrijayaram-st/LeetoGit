@@ -1,6 +1,6 @@
-﻿import { test, expect } from './fixtures/extension.js';
+import { test, expect } from './fixtures/extension.js';
 
-const repoName = 'sugasrijayaram-st/LeetoGit-Test';
+const repoName = 'mock-user/my-solutions';
 
 async function openAuth(context, extensionId, options = {}) {
   const page = await context.newPage();
@@ -66,7 +66,11 @@ async function openAuth(context, extensionId, options = {}) {
               full_name: repoName,
               html_url: `https://github.com/${repoName}`,
               default_branch: 'main',
-              private: false
+              private: false,
+              archived: false,
+              permissions: {
+                push: !options.readOnly
+              }
             }
       });
     }
@@ -75,6 +79,8 @@ async function openAuth(context, extensionId, options = {}) {
   await page.goto(
     `chrome-extension://${extensionId}/src/html/device-auth.html`
   );
+
+  await page.locator('#repository-name').fill(repoName);
 
   return { page, requests };
 }
@@ -229,4 +235,62 @@ test('repository access failure prevents connection', async ({
   expect(requests).toEqual([
     'device', 'token', 'user', 'repo'
   ]);
+});
+
+
+test('invalid repository name prevents authentication', async ({
+  context,
+  extensionId
+}) => {
+  const { page, requests } = await openAuth(
+    context,
+    extensionId
+  );
+
+  await page.locator('#repository-name')
+    .fill('invalid-repository');
+
+  await page.locator('#start-auth').click();
+
+  await expect(page.locator('#status'))
+    .toContainText('Enter a valid GitHub repository');
+
+  expect(requests).toHaveLength(0);
+
+  await expect(page.locator('#start-auth'))
+    .toBeEnabled();
+});
+
+test('read-only repository cannot be connected', async ({
+  context,
+  extensionId
+}) => {
+  const { page } = await openAuth(
+    context,
+    extensionId,
+    { readOnly: true }
+  );
+
+  await page.locator('#start-auth').click();
+
+  await expect(page.locator('#status')).toContainText(
+    'Write permission is required',
+    { timeout: 15000 }
+  );
+
+  const stored = await page.evaluate(async () =>
+    chrome.storage.local.get([
+      'leethub_token',
+      'leethub_hook'
+    ])
+  );
+
+  expect(stored.leethub_token).toBeUndefined();
+  expect(stored.leethub_hook).toBeUndefined();
+
+  await expect(page.locator('#repository-name'))
+    .toBeEnabled();
+
+  await expect(page.locator('#start-auth'))
+    .toBeEnabled();
 });

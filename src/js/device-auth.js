@@ -11,8 +11,8 @@ const TOKEN_URL =
 
 const API_URL = 'https://api.github.com';
 
-const TEST_REPO =
-  'sugasrijayaram-st/LeetoGit-Test';
+const repositoryInput =
+  document.getElementById('repository-name');
 
 const startButton =
   document.getElementById('start-auth');
@@ -114,6 +114,19 @@ async function githubRequest(path, token) {
 }
 
 async function startAuthentication() {
+  const repository = repositoryInput.value.trim();
+
+  if (
+    !/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+$/.test(repository) ||
+    ['.', '..'].includes(repository.split('/')[1])
+  ) {
+    statusText.textContent =
+      'Enter a valid GitHub repository: owner/repository.';
+    repositoryInput.focus();
+    return;
+  }
+
+  repositoryInput.disabled = true;
   startButton.disabled = true;
   deviceInfo.hidden = true;
 
@@ -153,13 +166,30 @@ async function startAuthentication() {
       auth.access_token
     );
 
-    // Verify access to our test repository.
+    statusText.textContent =
+      'Verifying repository access...';
+
     const repo = await githubRequest(
-      `/repos/${TEST_REPO}`,
+      `/repos/${repository}`,
       auth.access_token
     );
 
+    if (repo.permissions?.push !== true) {
+      throw new Error(
+        'Write permission is required for this repository.'
+      );
+    }
+
+    if (repo.archived || repo.disabled) {
+      throw new Error(
+        'This repository cannot accept updates.'
+      );
+    }
+
+    const previous = await chrome.storage.local.get(['leethub_hook','leetogit_recent_repositories']);
+    await LeetoGitRepositorySwitch.ensureIdle();
     await chrome.storage.local.set({
+      ...LeetoGitRepositorySwitch.destination(repo.full_name, previous),
       leethub_token: auth.access_token,
       leethub_username: user.login,
       leethub_hook: repo.full_name,
@@ -182,6 +212,7 @@ async function startAuthentication() {
       `Authentication failed: ${error.message}`;
 
     deviceInfo.hidden = true;
+    repositoryInput.disabled = false;
     startButton.disabled = false;
   }
 }

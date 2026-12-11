@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LeetoGit — Connect GitHub</title>
+    <title>LeetoGit â€” Connect GitHub</title>
     <link rel="stylesheet" href="../css/design-system.css" />
     <link rel="stylesheet" href="../css/auth.css" />
   </head>
@@ -30,11 +30,24 @@
           <p class="lg-muted">
             Sync accepted LeetCode solutions to your selected GitHub repository.
           </p>
-          <button id="start-auth" type="button" class="lg-primary">Connect GitHub</button>
+          <div class="repository-field">
+  <label for="repository-name">GitHub repository</label>
+  <input
+    id="repository-name"
+    type="text"
+    placeholder="username/repository"
+    autocomplete="off"
+    spellcheck="false"
+    maxlength="150"
+    required
+  />
+  <small>Enter an existing repository you have permission to update.</small>
+</div>
+<button id="start-auth" type="button" class="lg-primary">Connect GitHub</button>
           <div id="device-info" class="auth-device" hidden>
             <p>Enter this code on GitHub:</p>
             <h2 id="user-code"></h2>
-            <a id="verification-link" target="_blank" rel="noopener noreferrer">Open GitHub ↗</a>
+            <a id="verification-link" target="_blank" rel="noopener noreferrer">Open GitHub â†—</a>
             <p class="lg-muted">Keep this tab open while authorizing.</p>
           </div>
           <p id="status" role="status" aria-live="polite"></p>
@@ -43,6 +56,7 @@
       <footer class="auth-foot">Solve. Sync. Grow.</footer>
     </div>
     <script src="../js/theme.js"></script>
+    <script src="../js/repository-switch.js"></script>
     <script src="../js/device-auth.js"></script>
   </body>
 </html>

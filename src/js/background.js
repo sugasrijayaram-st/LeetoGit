@@ -1,5 +1,5 @@
 /* LeetoGit - Background Service Worker */
-importScripts('problem-registry.js');
+importScripts('problem-registry.js', 'repository-switch.js');
 
 // Serialize registry refreshes across extension pages. Existing stats/SHA cache is untouched.
 let registryQueue = Promise.resolve();
@@ -46,3 +46,30 @@ const handleMessage = (request, sender, sendResponse) => {
 };
 
 chrome.runtime.onMessage.addListener(handleMessage);
+
+// Serialize destination changes with registry refreshes.
+async function switchWorkspaceRepository(name) {
+  const helper=LeetoGitRepositorySwitch;
+  if(!helper.valid(name))throw Error('Enter a valid owner/repository name.');
+  const keys=['leethub_hook','leethub_token','leetogit_recent_repositories','leetogit_token_expires_at'];
+  const before=await chrome.storage.local.get(keys);
+  if(!before.leethub_token || (before.leetogit_token_expires_at && before.leetogit_token_expires_at<=Date.now()))throw Error('Reconnect GitHub first.');
+  await helper.ensureIdle();
+  const res=await fetch(`https://api.github.com/repos/${name}`,{headers:{Authorization:`Bearer ${before.leethub_token}`,Accept:'application/vnd.github+json'},cache:'no-store',signal:AbortSignal.timeout(20000)});
+  if(!res.ok)throw Error(`Repository verification failed (HTTP ${res.status}). Check access or reconnect GitHub.`);
+  const repo=await res.json();
+  if(!helper.valid(repo.full_name)||repo.permissions?.push!==true||repo.archived||repo.disabled)throw Error('An accessible, writable, non-archived repository is required.');
+  const after=await chrome.storage.local.get(keys);
+  if(before.leethub_token!==after.leethub_token||before.leethub_hook!==after.leethub_hook)throw Error('Connection changed. Retry repository selection.');
+  await helper.ensureIdle();
+  const changed=before.leethub_hook?.toLowerCase()!==repo.full_name.toLowerCase();
+  await chrome.storage.local.set(helper.destination(repo.full_name,after));
+  return {ok:true,repository:repo.full_name,changed};
+}
+chrome.runtime.onMessage.addListener((request,sender,sendResponse)=>{
+  if(request?.action!=='leetogitSwitchRepository'||sender?.id!==chrome.runtime.id||sender?.url!==chrome.runtime.getURL('src/html/dashboard.html')&& !sender?.url?.startsWith(chrome.runtime.getURL('src/html/dashboard.html')+'#'))return;
+  const pending=registryQueue.then(()=>switchWorkspaceRepository(request.repository));
+  registryQueue=pending.catch(()=>{});
+  pending.then(sendResponse,error=>sendResponse({ok:false,error:error.message}));
+  return true;
+});
