@@ -43,7 +43,20 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run browser application tests
+        env:
+          LEETOGIT_COVERAGE: '1'
         run: npm run test:e2e
+
+      - name: Generate browser coverage report
+        run: node scripts/generate-coverage.js
+
+      - name: Upload browser coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-coverage-report
+          path: coverage-reports/
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Upload Playwright HTML report
         if: ${{ !cancelled() }}
