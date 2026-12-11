@@ -18,11 +18,17 @@ async function refreshProblemRegistry() {
   const branch = info.default_branch;
   const key = LeetoGitRegistry.storageKey(repo, branch);
   const tree = await request(`/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
-  const registry = await LeetoGitRegistry.buildRegistry(tree, sha => request(`/repos/${repo}/git/blobs/${encodeURIComponent(sha)}`));
+  const previous = (await chrome.storage.local.get([key]))[key];
+  const registry = await LeetoGitRegistry.buildRegistry(
+    tree, sha => request(`/repos/${repo}/git/blobs/${encodeURIComponent(sha)}`),
+    previous?.readmeDifficulties || {},
+  );
   const latest = await chrome.storage.local.get(['leethub_token', 'leethub_hook']);
   if (latest.leethub_token !== token || latest.leethub_hook !== repo) throw Error('Connection changed during registry refresh');
   const snapshot = { ...registry, repo: repo.toLowerCase(), branch, refreshedAt: new Date().toISOString() };
-  await chrome.storage.local.set({ [key]: snapshot });
+  // Publish the verified count independently from legacy SHA bookkeeping.
+  const active = { repo: snapshot.repo, branch, counts: snapshot.counts, refreshedAt: snapshot.refreshedAt };
+  await chrome.storage.local.set({ [key]: snapshot, leetogit_registry_active: active });
   return snapshot;
 }
 

@@ -1712,6 +1712,15 @@ const loader = (leetCode, suffix) => {
         if (ids.size > 128) ids.delete(ids.values().next().value);
       }
       leetCode.leetoGitBusy = false;
+      // Request repository-backed statistics after successful uploads, without blocking the next submission.
+      try {
+        const pendingRefresh = chrome.runtime?.sendMessage?.({ action: 'leetogitRefreshRegistry' });
+        pendingRefresh?.then(result => {
+          if (!result?.ok) console.log('[LeetoGit] Registry refresh failed:', result?.error);
+        }).catch(error => console.log('[LeetoGit] Registry refresh failed:', error.message));
+      } catch (error) {
+        console.log('[LeetoGit] Registry refresh unavailable:', error.message);
+      }
       notifySubmission('success');
     } catch (err) {
       leetCode.leetoGitBusy = false;

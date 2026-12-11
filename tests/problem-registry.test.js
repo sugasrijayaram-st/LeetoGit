@@ -75,5 +75,18 @@ test('background refuses to save when connection changes',async()=>{
   const f=fixture({change:true}); assert.equal((await f.send()).ok,false);assert.equal(f.data[api.storageKey('owner/repo','main')],undefined);
 });
 test('background queues concurrent registry refreshes',async()=>{
-  const f=fixture();const results=await Promise.all([f.send(),f.send()]);assert.ok(results.every(r=>r.ok));assert.equal(f.peak,1);assert.equal(f.requests,6);
+  const f=fixture();const results=await Promise.all([f.send(),f.send()]);assert.ok(results.every(r=>r.ok));assert.equal(f.peak,1);assert.equal(f.requests,5); // Second scan reuses the verified README SHA classification.
+});
+
+test('background publishes shared active counts without writing legacy counters', async () => {
+  const f = fixture(); await f.send();
+  assert.equal(f.data.leetogit_registry_active.repo, 'owner/repo');
+  assert.equal(f.data.leetogit_registry_active.counts.solved, 1);
+  assert.equal(f.data.stats.solved, 9);
+});
+test('registry reuses unchanged README difficulty and reads changed README', async () => {
+  const first = await build(folder('0001-two-sum'));
+  let reads = 0;
+  const second = await api.buildRegistry(tree(folder('0001-two-sum'), folder('0015-3sum','medium')), async sha => { reads++; return read(sha); }, first.readmeDifficulties);
+  assert.equal(reads, 1); assert.equal(second.counts.solved, 2);
 });

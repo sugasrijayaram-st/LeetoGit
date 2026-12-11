@@ -16,7 +16,7 @@
     }
     return counts;
   }
-  async function buildRegistry(tree, readBlob) {
+  async function buildRegistry(tree, readBlob, cachedDifficulties = {}) {
     if (!tree || tree.truncated || !Array.isArray(tree.tree) || typeof tree.sha !== 'string' || !tree.sha) throw Error('Incomplete repository listing');
     const folders = new Map();
     for (const item of tree.tree) {
@@ -39,6 +39,10 @@
     const difficulties = new Map();
     for (const entry of folders.values()) {
       if (!entry.hasCode || !entry.readme) continue;
+      if (!difficulties.has(entry.readme) && Object.hasOwn(cachedDifficulties, entry.readme)) {
+        const level = cachedDifficulties[entry.readme];
+        if (['easy', 'medium', 'hard'].includes(level)) difficulties.set(entry.readme, level);
+      }
       if (!difficulties.has(entry.readme)) {
         const blob = await readBlob(entry.readme);
         if (blob?.encoding !== 'base64' || typeof blob.content !== 'string') throw Error('Unsupported README encoding');
@@ -50,7 +54,7 @@
       if (problems[entry.id] && problems[entry.id] !== level) throw Error(`Conflicting difficulty for problem ${entry.id}`);
       problems[entry.id] = level;
     }
-    return { schema: 1, treeSha: tree.sha, problems, counts: summarize(problems) };
+    return { schema: 1, treeSha: tree.sha, problems, counts: summarize(problems), readmeDifficulties: Object.fromEntries(difficulties) };
   }
   globalThis.LeetoGitRegistry = Object.freeze({ storageKey, summarize, buildRegistry });
 })();
