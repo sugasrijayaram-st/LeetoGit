@@ -206,6 +206,8 @@ async function startAuthentication() {
       `Successfully connected as ${user.login}!`;
 
     startButton.textContent = 'Connected';
+    document.getElementById('continue-workspace').hidden = false;
+    document.getElementById('continue-workspace').hidden = false;
 
   } catch (error) {
     statusText.textContent =
