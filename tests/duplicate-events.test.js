@@ -65,6 +65,7 @@ function fixture() {
     getNotesIfAny: () => '',
     findAndUploadCode: async () => {
       writes++;
+      return 'created';
     },
     markUploaded() {},
     markUploadFailed() {},

@@ -17,3 +17,8 @@ test('root write failure propagates',async()=>{const f=fixture([['old','first']]
 test('second topic conflict propagates',async()=>{const f=fixture([['old','first'],['new','other']],[Error('409'),Error('409')]);await assert.rejects(f.run(),/409/);assert.equal(f.writes.length,2)});
 const helper=s.slice(s.indexOf('async function uploadLeetoGitChangedFile('),s.indexOf('function uploadGit('));
 for(const exists of [true,false])test(exists?'existing problem README preserved':'missing problem README created',async()=>{const writes=[];const run=vm.runInNewContext(helper+'; uploadLeetoGitChangedFile',{constructGitHubPath:()=> 'url',basePath:'',difficulty:'Easy',atob,console:{log(){}},fetch:async()=>exists?{status:200,ok:true,json:async()=>({type:'file',sha:'x',encoding:'base64',content:b64('custom')})}:{status:404},getAndInitializeStats:async()=>({shas:{p:{}}}),chrome:{storage:{local:{set:async()=>{}}}},upload:async(...a)=>writes.push(a)});await run('t','r',b64('statement'),'p','README.md','msg',undefined,false,false);assert.equal(writes.length,exists?0:1)});
+
+test('root README returns actual create/update/skip outcomes',async()=>{
+  assert.equal(await fixture([Error('404')]).run(),'created');
+  assert.equal(await fixture([['sha','existing']]).run(),'updated');
+});

@@ -19,6 +19,7 @@ async function run(failAt) {
     await new Promise(r => setImmediate(r));
     active--;
     if (name === failAt) throw Error('test failure');
+    return 'created';
   };
   const ctx = {
     hasLeetoGitContext: () => true,

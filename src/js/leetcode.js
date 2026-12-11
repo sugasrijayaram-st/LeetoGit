@@ -161,7 +161,7 @@ const getCustomCommitMessage = problemContext => {
  * @param {string} problemName - The name of the problem to be added.
  */
 async function updateReadmeTopicTagsWithProblem(topicTags, problemName) {
-  if (!topicTags?.length) return;
+  if (!topicTags?.length) return 'skipped';
   const { leethub_token, leethub_hook } = await chrome.storage.local.get([
     'leethub_token', 'leethub_hook',
   ]);
@@ -180,10 +180,10 @@ async function updateReadmeTopicTagsWithProblem(topicTags, problemName) {
       readme = await appendProblemToReadme(topic.name, readme, leethub_hook, problemName);
     }
     readme = sortTopicsInReadme(readme);
-    if (sha && readme === originalReadme) return;
+    if (sha && readme === originalReadme) return 'unchanged';
     try {
       await upload(leethub_token, leethub_hook, btoa(unescape(encodeURIComponent(readme))), '', readmeFilename, sha, 'Add ' + problemName + ' to topics.', undefined, false, false);
-      return;
+      return sha ? 'updated' : 'created';
     } catch (error) {
       if (attempt !== 0 || error.message !== '409') throw error;
     }
@@ -357,12 +357,12 @@ async function uploadLeetoGitChangedFile(token, hook, code, problem, filename, c
         await chrome.storage.local.set({ stats });
         console.log('[LeetoGit] Unchanged file; commit skipped:', filename);
         if (cb !== undefined) cb();
-        return;
+        return 'unchanged';
       }
     }
     try {
       await upload(token, hook, code, problem, filename, sha, commitMsg, cb, useDifficultyFolder, useLanguageFolder);
-      return;
+      return sha ? 'updated' : 'created';
     } catch (error) {
       if (attempt !== 0 || error?.message !== '409') throw error;
     }
@@ -455,7 +455,7 @@ function uploadGit(
       }
     })
     .then(data =>
-      data != null
+      action === 'upload' ? data : data != null
         ? upload(
             token,
             hook,
@@ -1488,10 +1488,14 @@ function showLeetoGitContextWarning() {
 }
 
 const loader = (leetCode, suffix) => {
-  // LeetoGit submission feedback (presentation only).
+  // Compact feedback based on verified file outcomes.
   function notifySubmission(kind) {
     const messages = {
-      success: ['Solution synchronized', 'Your solution upload completed.', '#36C99B'],
+      success: ['Solution synchronized', 'A new solution file was saved to GitHub.', '#36C99B'],
+      updated: ['Solution updated', 'Your modified solution was saved to GitHub.', '#36C99B'],
+      unchanged: ['Already synchronized', 'No repository files changed. No new commit required.', '#60A5FA'],
+      repaired: ['Synchronization repaired', 'The solution was already saved; missing problem files were restored.', '#36C99B'],
+      metadata: ['Repository files updated', 'Your solution was unchanged; supporting files were updated.', '#36C99B'],
       rejected: ['Submission not accepted', 'No GitHub upload was attempted for this submission.', '#F87171'],
       unverified: ['Submission not verified', 'Processing stopped before upload. Check the result before retrying.', '#F5C363'],
       failure: ['Synchronization incomplete', 'Check GitHub before retrying. Some files may already be uploaded.', '#F5C363'],
@@ -1502,7 +1506,8 @@ const loader = (leetCode, suffix) => {
       document.getElementById('leetogit-submission-notice')?.remove();
       const notice = document.createElement('div');
       notice.id = 'leetogit-submission-notice';
-      notice.setAttribute('role', kind === 'success' ? 'status' : 'alert');
+      const complete = ['success', 'updated', 'unchanged', 'repaired', 'metadata'].includes(kind);
+      notice.setAttribute('role', complete ? 'status' : 'alert');
       Object.assign(notice.style, {position:'fixed',top:'20px',right:'20px',zIndex:'2147483646',width:'350px',maxWidth:'calc(100vw - 40px)',boxSizing:'border-box',background:'#111B29',color:'#F7F8FA',border:'1px solid #35445B',borderLeft:'3px solid '+color,borderRadius:'12px',padding:'16px',boxShadow:'0 8px 28px #0005',font:'14px/1.5 system-ui,sans-serif'});
       const title = document.createElement('strong'); title.textContent = 'LeetoGit — '+heading; Object.assign(title.style,{color,display:'block',paddingRight:'32px'});
       const detail = document.createElement('p'); detail.textContent=message; detail.style.margin='8px 0 0';
@@ -1511,7 +1516,7 @@ const loader = (leetCode, suffix) => {
       Object.assign(close.style,{position:'absolute',top:'8px',right:'8px',width:'32px',height:'32px',display:'grid',placeItems:'center',background:'transparent',color:'#F7F8FA',border:'1px solid transparent',borderRadius:'7px',padding:'0',font:'24px/1 system-ui,sans-serif',cursor:'pointer'});
       close.addEventListener('click',()=>notice.remove());
       notice.append(title,detail,close); (document.body||document.documentElement).append(notice);
-      if(kind==='success') setTimeout(()=>notice.remove(),6000);
+      if (complete) setTimeout(() => notice.remove(), 6000);
     } catch { /* Feedback must never interrupt submission processing. */ }
   }
   let uploadStarted = false;
@@ -1536,13 +1541,16 @@ const loader = (leetCode, suffix) => {
       const isSuccessfulSubmission = leetCode.getSuccessStateAndUpdate();
       if (!isSuccessfulSubmission) {
         iterations++;
-        if (iterations > 9) {
-          clearInterval(intervalId); // poll for max 10 attempts (10 seconds)
+        if (iterations <= 9) return;
+        const canVerifyCapturedSubmission = typeof leetCode.processSubmission === 'function' && /^\d+$/.test(String(submissionId ?? ''));
+        if (!canVerifyCapturedSubmission) {
+          clearInterval(intervalId);
           leetCode.leetoGitBusy = false;
           notifySubmission('unverified');
           leetCode.markUploadFailed();
+          return;
         }
-        return;
+        // The result element may be absent for rejected submissions. Ask the server instead.
       }
 
       // If successful, stop polling
@@ -1571,7 +1579,7 @@ const loader = (leetCode, suffix) => {
       
       uploadStarted = true;
       /* Upload README */
-      await uploadGit(
+      const readmeOutcome = await uploadGit(
         btoa(unescape(encodeURIComponent(probStatement))),
         problemName,
         'README.md',
@@ -1582,8 +1590,9 @@ const loader = (leetCode, suffix) => {
 
       /* Upload Notes if any*/
       let notes = leetCode.getNotesIfAny();
+      let notesOutcome = 'skipped';
       if (notes != undefined && notes.length > 0) {
-        await uploadGit(
+        notesOutcome = await uploadGit(
           btoa(unescape(encodeURIComponent(notes))),
           problemName,
           'NOTES.md',
@@ -1619,10 +1628,13 @@ const loader = (leetCode, suffix) => {
       }
 
       /* Upload code to Git */
-      await leetCode.findAndUploadCode(problemName, fileName, commitMsg, 'upload');
+      const codeOutcome = await leetCode.findAndUploadCode(problemName, fileName, commitMsg, 'upload');
+      if (!['created', 'updated', 'unchanged'].includes(codeOutcome)) {
+        throw Error('Solution file outcome could not be verified');
+      }
 
       /* Group problem into its relevant topics */
-      await updateReadmeTopicTagsWithProblem(
+      const topicsOutcome = await updateReadmeTopicTagsWithProblem(
         leetCode.questionDetails?.topicTags,
         problemName
       );
@@ -1650,7 +1662,13 @@ const loader = (leetCode, suffix) => {
       } catch (error) {
         console.log('[LeetoGit] Registry refresh unavailable:', error.message);
       }
-      notifySubmission('success');
+      const supportingOutcomes = [readmeOutcome, notesOutcome, topicsOutcome];
+      const changedSupportingFile = supportingOutcomes.some(outcome => outcome === 'created' || outcome === 'updated');
+      const kind = codeOutcome === 'created' ? 'success'
+        : codeOutcome === 'updated' ? 'updated'
+        : readmeOutcome === 'created' ? 'repaired'
+        : changedSupportingFile ? 'metadata' : 'unchanged';
+      notifySubmission(kind);
     } catch (err) {
       leetCode.leetoGitBusy = false;
       uploadState.uploading = false;

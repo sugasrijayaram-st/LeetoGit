@@ -21,3 +21,17 @@ test('unicode and wrapped base64 compare by bytes',async()=>{const r=file('родро
 test('conflict rechecks content and avoids redundant retry',async()=>{const f=fixture([file('old'),file('hello','new-sha')],true);await f.run();assert.equal(f.reads.length,2);assert.equal(f.writes.length,1);assert.equal(f.cache.shas.p['p.java'],'new-sha')});
 test('network failure propagates without writing',async()=>{const f=fixture([Error('network')]);await assert.rejects(f.run(),/network/);assert.equal(f.writes.length,0)});
 test('unchanged topics README skips PUT',async()=>{const src=source.slice(source.indexOf('async function updateReadmeTopicTagsWithProblem('),source.indexOf('/* Main function for uploading code'));let writes=0;const ctx={chrome:{storage:{local:{get:async()=>({leethub_token:'t',leethub_hook:'r',stats:{shas:{}}}),set:async()=>{}}}},readmeFilename:'README.md',getUpdatedData:async()=>({content:b64('same'),sha:'x'}),atob,btoa,escape,unescape,decodeURIComponent,encodeURIComponent,appendProblemToReadme:async(_topic,readme)=>readme,sortTopicsInReadme:r=>r,upload:async()=>{writes++},console:{log(){}}};const run=vm.runInNewContext(src+'; updateReadmeTopicTagsWithProblem',ctx);await run([{name:'Array'}],'p');assert.equal(writes,0)});
+
+test('normal upload reports actual created, updated, unchanged outcomes',async()=>{
+  assert.equal(await fixture([{status:404,ok:false}]).run(),'created');
+  assert.equal(await fixture([file('old')]).run(),'updated');
+  assert.equal(await fixture([file('hello')]).run(),'unchanged');
+  assert.equal(await fixture([file('old'),file('hello','new-sha')],true).run(),'unchanged');
+});
+test('uploadGit returns outcome without making a second PUT',async()=>{
+  const code=source.slice(source.indexOf('function uploadGit('),source.indexOf('/* Gets updated GitHub data'));
+  const state={leethub_token:'token',mode_type:'commit',leethub_hook:'x/y',stats:{}};
+  let calls=0;
+  const run=vm.runInNewContext(code+'; uploadGit',{chrome:{storage:{local:{get:async key=>({[key]:state[key]})}}},uploadLeetoGitChangedFile:async()=>{calls++;return 'updated'},upload:async()=>{throw Error('unexpected second PUT')}});
+  assert.equal(await run(b64('hello'),'p','p.java','msg','upload'),'updated');assert.equal(calls,1);
+});

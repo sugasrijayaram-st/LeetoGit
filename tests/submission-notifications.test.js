@@ -13,6 +13,10 @@ async function run({
   busy = false,
   pending = false,
   domError = false,
+  serverId,
+  codeOutcome = 'created',
+  readmeOutcome = 'unchanged',
+  topicsOutcome = 'unchanged',
 } = {}) {
   let callback,
     notice,
@@ -37,6 +41,7 @@ async function run({
     },
   });
   const ctx = {
+    window: { leethubLastSubmissionId: serverId },
     document: {
       getElementById() {
         return notice;
@@ -76,9 +81,11 @@ async function run({
     uploadGit: async () => {
       writes++;
       if (writeError) throw Error('write');
+      return readmeOutcome;
     },
     updateReadmeTopicTagsWithProblem: async () => {
       writes++;
+      return topicsOutcome;
     },
     incrementStats: async () => {
       writes++;
@@ -86,6 +93,7 @@ async function run({
   };
   const lc = {
     leetoGitBusy: busy,
+    processSubmission: serverId ? function () {} : undefined,
     startSpinner() {},
     getSuccessStateAndUpdate: () => !pending,
     init: async () => {
@@ -99,6 +107,7 @@ async function run({
     getNotesIfAny: () => '',
     findAndUploadCode: async () => {
       writes++;
+      return codeOutcome;
     },
     markUploaded() {
       success = true;
@@ -161,4 +170,36 @@ test('notification rendering failure does not break uploads', async () => {
   assert.equal(r.success, true);
   assert.equal(r.failed, false);
   assert.equal(r.writes, 4);
+});
+
+for (const [label, options, expected] of [
+  ['changed code', {codeOutcome:'updated'}, /Solution updated/],
+  ['identical code', {codeOutcome:'unchanged'}, /Already synchronized/],
+  ['missing README restored', {codeOutcome:'unchanged',readmeOutcome:'created'}, /Synchronization repaired/],
+  ['supporting files changed', {codeOutcome:'unchanged',topicsOutcome:'updated'}, /Repository files updated/],
+]) test('accurate notification: '+label, async()=>{
+  const r=await run(options);
+  assert.equal(r.success,true);
+  assert.match(r.notice.children[0].textContent,expected);
+  assert.equal(r.notice.role,'status');
+  r.timer(); assert.equal(r.notice,undefined);
+});
+test('unconfirmed solution write never reports success',async()=>{
+  const r=await run({codeOutcome:null});
+  assert.equal(r.success,false);assert.equal(r.failed,true);
+  assert.match(r.notice.children[0].textContent,/incomplete/);
+});
+test('missing result DOM still verifies captured V2 rejection',async()=>{
+  const r=await run({pending:true,serverId:123,initError:'Submission not accepted; GitHub upload skipped.'});
+  assert.equal(r.writes,0);assert.equal(r.failed,true);
+  assert.match(r.notice.children[0].textContent,/not accepted/);
+});
+test('missing result DOM can verify captured accepted V2 submission',async()=>{
+  const r=await run({pending:true,serverId:123});
+  assert.equal(r.success,true);assert.equal(r.writes,4);
+  assert.match(r.notice.children[0].textContent,/Solution synchronized/);
+});
+test('server error on missing result DOM is unverified not rejected',async()=>{
+  const r=await run({pending:true,serverId:123,initError:'LeetCode HTTP 503'});
+  assert.equal(r.writes,0);assert.match(r.notice.children[0].textContent,/not verified/);
 });
